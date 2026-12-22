@@ -18,7 +18,7 @@ CATEGORIES = {
     "tech": {
         "name": "⚙️ 技术类",
         "description": "系统配置、API、技术实现、代码",
-        "keywords": ["配置", "API", "代码", "模型", "系统", "安装", "部署", "OpenClaw"]
+        "keywords": ["配置", "API", "代码", "模型", "系统", "安装", "部署"]
     },
     "preference": {
         "name": "❤️ 偏好类",
@@ -159,12 +159,4 @@ IMPORTANT_FACT_SIGNALS = {
         "就这么办",
         "选择"
     ]
-}
-
-# ============== 飞书知识库配置 ==============
-FEISHU_CONFIG = {
-    "enabled": True,
-    "knowledge_base_folder_token": None,  # 将自动创建
-    "sync_interval_hours": 24,
-    "doc_types": ["docx", "doc"]
 }

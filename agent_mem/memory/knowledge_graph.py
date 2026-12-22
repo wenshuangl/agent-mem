@@ -5,6 +5,7 @@
 """
 import json, re, hashlib
 from pathlib import Path
+from agent_mem.store import home as memory_home
 from datetime import datetime
 from typing import Dict, List, Optional
 from collections import defaultdict
@@ -209,7 +210,7 @@ class KnowledgeGraph:
 
 
 if __name__ == '__main__':
-    kg = KnowledgeGraph(Path.home() / '.openclaw/workspace/memory')
+    kg = KnowledgeGraph(memory_home() / 'memory')
     stats = kg.get_stats()
     print(f"📊 知识图谱 统计:")
     print(f"   节点: {stats['nodes']}, 边: {stats['edges']}, 链: {stats['chains']}")

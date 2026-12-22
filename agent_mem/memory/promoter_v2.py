@@ -11,11 +11,12 @@ import re
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from agent_mem.store import home as memory_home
 
-HOME = Path.home()
-MEMORY_DIR = HOME / '.agent-mem/memory'
-MEMORY_PATH = HOME / '.agent-mem/MEMORY.md'
-MEMORY_ENGINE_STATE = HOME / '.agent-mem/memory/.memory-engine-state-v2.json'
+HOME = memory_home()
+MEMORY_DIR = HOME / 'memory'
+MEMORY_PATH = HOME / 'MEMORY.md'
+MEMORY_ENGINE_STATE = HOME / 'memory/.memory-engine-state-v2.json'
 
 CATEGORY_NAMES = {
     "person": "👤 人物/关系",
@@ -40,7 +41,6 @@ NOISE_PATTERNS = [
     r'^[\s]*$',                           # 空行
     r'Candidate:',                        # 梦境候选
     r'Sender \(untrusted',                # 系统元数据
-    r'\*\*OpenClaw\*\*.*\*\*无法',         # 错误消息
     r'tool_calls>',                       # XML标签
     r'</invoke>',
     r'<｜｜DSML｜｜',
@@ -92,7 +92,7 @@ def load_state():
         return json.load(f)
 
 def get_backup_path():
-    return HOME / f'.agent-mem/MEMORY.md.bak.{datetime.now().strftime("%Y%m%d%H%M%S")}'
+    return HOME / f'MEMORY.md.bak.{datetime.now().strftime("%Y%m%d%H%M%S")}'
 
 def backup_memory():
     if MEMORY_PATH.exists():

@@ -57,7 +57,7 @@ class EntityLinker:
         'agent': ['main', 'work-assistant', 'advertising-agent', 'tech-expert', 'code-architect', 'prompt-optimizer', 'data-assistant', 'finance-assistant'],
         'project': ['Pixel Office', '记忆引擎', '记忆系统', 'dispatch系统', '调度系统'],
         'person': ['用户', '团队', '联系人'],
-        'tool': ['飞书', 'OpenClaw', '浏览器', 'API'],
+        'tool': ['飞书', '浏览器', 'API'],
         'action': ['创建', '修改', '删除', '优化', '修复', '部署', '上线'],
         'concept': ['记忆', '调度', 'Agent', '工作流', '规则']
     }
@@ -270,8 +270,9 @@ class EntityLinker:
         }
 
 if __name__ == '__main__':
-    home = Path.home()
-    linker = EntityLinker(home / '.agent-mem/memory')
+    from agent_mem.store import home as memory_home
+    home = memory_home()
+    linker = EntityLinker(home / 'memory')
     
     # 测试链接发现
     test_text = "今天更新了 memory_timeline.py，这是记忆系统的核心模块，用于追踪时间线"

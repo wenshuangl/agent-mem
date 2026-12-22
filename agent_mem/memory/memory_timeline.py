@@ -155,7 +155,8 @@ class MemoryTimeline:
 
 if __name__ == '__main__':
     from pathlib import Path
-    home = Path.home()
-    timeline = MemoryTimeline(home / '.openclaw/workspace/memory')
+    from agent_mem.store import home as memory_home
+    home = memory_home()
+    timeline = MemoryTimeline(home / 'memory')
     stats = timeline.stats()
     print(f"📊 时序记忆统计: {stats}")

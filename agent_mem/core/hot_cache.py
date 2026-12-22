@@ -1,204 +1,103 @@
-#!/usr/bin/env python3
-"""
-HOT 层 — 实时会话缓存
-跨通道互通的核心：同一Agent在不同通道的对话能互相感知
+"""兼容 v0.2 HOT API。清空 HOT 不会删除长期记忆。"""
 
-存储: memory/hot_cache/{agent_id}.json
-每条: {text, channel, timestamp, importance, dispatch_from}
+import argparse
+import json
 
-写: 对话结束时立即写入
-查: 按agent_id获取所有通道的近期会话
-"""
+from agent_mem.store import HOT, Scope, Store
 
-import json, sys, argparse
-from pathlib import Path
-from datetime import datetime, timezone, timedelta
-
-CACHE_DIR = Path.home() / '.openclaw/workspace/memory/hot_cache'
 MAX_PER_AGENT = 20
-HOT_TTL_HOURS = 2  # working tier对应2小时
+HOT_TTL_HOURS = 2
 
 
-def _ensure_dir():
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+def write_conversation(agent_id, channel, text, importance=5, dispatch_from=""):
+    store = Store(scope=Scope(agent_id))
+    store.add(text, channel=channel, importance=importance, dispatch_from=dispatch_from)
+    return min(len(store.rows(hot=True)), MAX_PER_AGENT)
 
 
-def _file_path(agent_id: str) -> Path:
-    return CACHE_DIR / f"{agent_id}.json"
-
-
-def _load(agent_id: str) -> list:
-    path = _file_path(agent_id)
-    if path.exists():
-        try:
-            return json.load(open(path))
-        except:
-            return []
-    return []
-
-
-def _save(agent_id: str, entries: list):
-    json.dump(entries, open(_file_path(agent_id), 'w'), indent=2, ensure_ascii=False)
-
-
-def write_conversation(agent_id: str, channel: str, text: str,
-                       importance: int = 5, dispatch_from: str = ""):
-    """
-    写入一次对话摘要到HOT层
-    - agent_id: 哪个Agent的对话
-    - channel: 哪个通道 (webchat/feishu/signal/...)
-    - text: 对话内容摘要
-    - importance: 重要度 1-10
-    - dispatch_from: 调度来源 (可选)
-    """
-    _ensure_dir()
-    entries = _load(agent_id)
-    
-    entry = {
-        "text": text[:300],
-        "channel": channel,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "importance": importance,
-        "dispatch_from": dispatch_from
-    }
-    
-    entries.insert(0, entry)
-    entries = entries[:MAX_PER_AGENT]
-    _save(agent_id, entries)
-    return len(entries)
-
-
-def query_recent(agent_id: str, channel: str = "", limit: int = 5):
-    """
-    查询某Agent的最新HOT记忆
-    - channel="" 时查所有通道（跨通道互通的关键）
-    - channel="webchat" 时只查webchat
-    """
-    entries = _load(agent_id)
-    now = datetime.now(timezone.utc)
-    
-    result = []
-    for e in entries:
-        # 跳过超时的 (hot TTL = 2h)
-        try:
-            ts = datetime.fromisoformat(e["timestamp"])
-            if (now - ts).total_seconds() > HOT_TTL_HOURS * 3600:
-                continue
-        except:
-            continue
-        
-        if channel and e.get("channel", "") != channel:
-            continue
-        
-        result.append(e)
-        if len(result) >= limit:
-            break
-    
-    return result
+def query_recent(agent_id, channel="", limit=5):
+    rows = Store(scope=Scope(agent_id)).rows(hot=True)[:MAX_PER_AGENT]
+    return [r for r in rows if not channel or r["channel"] == channel][: max(limit, 0)]
 
 
 def get_status():
-    """获取HOT缓存状态统计"""
-    _ensure_dir()
-    files = list(CACHE_DIR.glob('*.json'))
-    total_entries = 0
-    agents = {}
-    for f in files:
-        try:
-            entries = json.load(open(f))
-            total_entries += len(entries)
-            agents[f.stem] = len(entries)
-        except:
-            pass
-    return {
-        'agents': len(files),
-        'total_entries': total_entries,
-        'per_agent': agents
-    }
+    store = Store()
+    with store.connect() as db:
+        agents = {
+            r[0]: min(r[1], MAX_PER_AGENT)
+            for r in db.execute(
+                "SELECT owner,count(*) FROM current WHERE hidden=0 AND occurred>? AND occurred<=? AND (expires IS NULL OR expires>?) GROUP BY owner",
+                (store.clock() - HOT, store.clock(), store.clock()),
+            )
+        }
+    return {"agents": len(agents), "total_entries": sum(agents.values()), "per_agent": agents}
 
 
-def clear_agent(agent_id: str):
-    """清除某Agent的HOT缓存"""
-    path = _file_path(agent_id)
-    if path.exists():
-        path.unlink()
-        return True
-    return False
+status = get_status
+
+
+def clear_agent(agent_id):
+    store = Store(scope=Scope(agent_id))
+    with store.connect(True) as db:
+        return bool(
+            db.execute(
+                "UPDATE memories SET hidden=1 WHERE owner=? AND hidden=0", (agent_id,)
+            ).rowcount
+        )
 
 
 def cleanup_expired():
-    """清理所有过期HOT缓存"""
-    _ensure_dir()
-    now = datetime.now(timezone.utc)
-    count = 0
-    for f in CACHE_DIR.glob("*.json"):
-        entries = json.load(open(f))
-        fresh = [e for e in entries
-                 if (now - datetime.fromisoformat(e["timestamp"])).total_seconds()
-                 <= HOT_TTL_HOURS * 3600]
-        if len(fresh) != len(entries):
-            _save(f.stem, fresh)
-            count += len(entries) - len(fresh)
-    return count
+    store = Store()
+    with store.connect(True) as db:
+        return db.execute(
+            "UPDATE memories SET hidden=1 WHERE hidden=0 AND occurred<=?", (store.clock() - HOT,)
+        ).rowcount
 
-
-# === CLI ===
 
 def main():
     parser = argparse.ArgumentParser(description="HOT层：实时会话缓存")
     sub = parser.add_subparsers(dest="cmd")
-    
+
     p_write = sub.add_parser("write")
     p_write.add_argument("--agent", required=True)
     p_write.add_argument("--channel", required=True)
     p_write.add_argument("--text", required=True)
     p_write.add_argument("--importance", type=int, default=5)
     p_write.add_argument("--dispatch-from", default="")
-    
+
     p_query = sub.add_parser("query")
     p_query.add_argument("--agent", required=True)
     p_query.add_argument("--channel", default="")
     p_query.add_argument("--limit", type=int, default=5)
-    
+
     p_clear = sub.add_parser("clear")
     p_clear.add_argument("--agent", required=True)
-    
+
     sub.add_parser("cleanup")
     sub.add_parser("status")
-    
+
     args = parser.parse_args()
-    
+
     if args.cmd == "write":
-        n = write_conversation(args.agent, args.channel, args.text, args.importance, args.dispatch_from)
+        n = write_conversation(
+            args.agent, args.channel, args.text, args.importance, args.dispatch_from
+        )
         print(json.dumps({"ok": True, "entries": n}))
-    
+
     elif args.cmd == "query":
         result = query_recent(args.agent, args.channel, args.limit)
         print(json.dumps(result, indent=2, ensure_ascii=False))
-    
+
     elif args.cmd == "clear":
         ok = clear_agent(args.agent)
         print(json.dumps({"ok": ok}))
-    
+
     elif args.cmd == "cleanup":
         n = cleanup_expired()
         print(json.dumps({"ok": True, "cleaned": n}))
-    
+
     elif args.cmd == "status":
-        _ensure_dir()
-        files = list(CACHE_DIR.glob("*.json"))
-        total = 0
-        agents = []
-        for f in files:
-            entries = json.load(open(f))
-            total += len(entries)
-            agents.append(f"{f.stem}: {len(entries)}条")
-        print(json.dumps({
-            "agents": len(files),
-            "total_entries": total,
-            "details": agents
-        }, indent=2, ensure_ascii=False))
-    
+        print(json.dumps(get_status(), indent=2, ensure_ascii=False))
     else:
         parser.print_help()
 

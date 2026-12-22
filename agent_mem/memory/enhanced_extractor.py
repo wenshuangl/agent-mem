@@ -20,6 +20,10 @@ class EnhancedFactExtractor:
         """识别事实类别"""
         text_lower = text.lower()
         
+        if re.search(r"\b(i prefer|my preference|i like|i dislike|my favorite)\b",text_lower):
+            return "preference"
+        if any(word in text_lower for word in self.categories["preference"]["keywords"]):
+            return "preference"
         for category_id, category in self.categories.items():
             for keyword in category.get("keywords", []):
                 if keyword.lower() in text_lower:
@@ -105,7 +109,7 @@ class EnhancedFactExtractor:
         
         for i, line in enumerate(lines):
             line = line.strip()
-            if len(line) < 5:  # 跳过太短的行
+            if not line or line.startswith(("#", ">", "<!--")):
                 continue
                 
             # 判断是否重要事实
@@ -190,7 +194,7 @@ if __name__ == '__main__':
 新增了code-architect Agent
 公众号今天发文了
 决定使用飞书知识库
-系统升级了OpenClaw
+系统升级了检索模块
 这个问题之前已经解决过了
 """
     

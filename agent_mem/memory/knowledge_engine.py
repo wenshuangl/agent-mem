@@ -6,13 +6,14 @@
 """
 import json, hashlib, re
 from pathlib import Path
+from agent_mem.store import home as memory_home
 from datetime import datetime
 from typing import Dict, List, Optional
-import chromadb
-from chromadb.config import Settings
 
 class KnowledgeEngine:
     def __init__(self, memory_dir: Path):
+        import chromadb
+        from chromadb.config import Settings
         self.memory_dir = memory_dir
         self.knowledge_dirs = [
             memory_dir / 'knowledge',
@@ -137,7 +138,7 @@ class KnowledgeEngine:
     
     def index_agent_knowledge(self):
         """扫描各Agent本地知识文件，索引到统一知识库"""
-        agents_dir = Path.home() / '.agent-mem/agents'
+        agents_dir = memory_home() / 'agents'
         if not agents_dir.exists(): return 0
         
         total = 0
@@ -328,8 +329,8 @@ class KnowledgeEngine:
         }
 
 if __name__ == '__main__':
-    home = Path.home()
-    ke = KnowledgeEngine(home / '.agent-mem/memory')
+    home = memory_home()
+    ke = KnowledgeEngine(home / 'memory')
     
     print("📚 知识引擎 - 建索引...")
     total, cats = ke.index_all()

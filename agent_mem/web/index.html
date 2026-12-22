@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg"><title>AgentMem · 本地记忆库</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<header><div class="wrap bar"><strong class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#e95836"/><path d="M7 22V10l9 7 9-7v12M11 22v-5l5 4 5-4v5" stroke="white" stroke-width="2" fill="none"/></svg>AgentMem</strong>
+<nav><button id="library" aria-pressed="true">记忆库</button><button id="jobs" aria-pressed="false">调度记录</button></nav>
+<span class="connection" id="connection">本地工作区</span><button class="quiet" id="logout" hidden>断开</button></div></header>
+<main class="wrap">
+<form id="login" class="box"><h1>连接本地记忆库</h1><p>输入启动服务时提示的本地令牌文件内容。</p>
+<label>访问令牌<input id="token" type="password" autocomplete="off" required></label><button class="main">连接</button></form>
+<section id="workspace" hidden>
+<div class="heading"><div><div class="overline" id="scope"></div><h1 id="title">记忆库</h1></div>
+<button class="main" id="new">＋ 新增记忆</button></div>
+<div class="summary" id="summary"></div>
+<div id="tools"><form id="find"><input id="q" type="search" placeholder="搜索记忆内容…" aria-label="搜索记忆" maxlength="512"><button>搜索</button></form>
+<label class="archive"><input id="archive" type="checkbox">包含归档</label><button id="refresh" class="quiet">刷新</button></div>
+<div class="box" id="list"></div><button id="more" hidden>加载更多</button>
+</section>
+<p id="notice" role="status" aria-live="polite"></p>
+</main>
+<dialog id="editor"><form id="edit"><div class="heading"><h2 id="action">新增记忆</h2><button type="button" class="quiet" id="close" aria-label="关闭">✕</button></div>
+<label>记忆内容<textarea id="body" rows="5" maxlength="10000" required></textarea></label>
+<div id="fields"><label>类型<select id="kind"><option value="semantic">事实与偏好</option><option value="working">工作</option><option value="episodic">事件</option><option value="procedural">操作方法</option><option value="experience">经验</option></select></label>
+<label>重要度（7 以上长期保留）<input id="importance" type="number" min="1" max="10" value="7" required></label></div>
+<details id="history"><summary>版本历史</summary><div id="versions"></div></details>
+<p id="warning" role="alert"></p>
+<div class="actions"><button type="button" id="remove">删除</button><button id="save" class="main">保存</button></div>
+</form></dialog>
+</body></html>

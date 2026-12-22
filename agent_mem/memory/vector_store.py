@@ -5,12 +5,13 @@
 """
 import json, hashlib
 from pathlib import Path
+from agent_mem.store import home as memory_home
 from typing import Dict, List, Optional
-import chromadb
-from chromadb.config import Settings
 
 class VectorStore:
     def __init__(self, memory_dir: Path):
+        import chromadb
+        from chromadb.config import Settings
         self.memory_dir = memory_dir
         self.persist_dir = str(memory_dir / '.chroma')
         self.client = chromadb.PersistentClient(
@@ -98,6 +99,7 @@ class VectorStore:
         return count
 
     def get_stats(self) -> Dict:
+        import chromadb
         count = self.collection.count()
         return {
             'total_vectors': count,
@@ -105,7 +107,7 @@ class VectorStore:
         }
 
 if __name__ == '__main__':
-    vs = VectorStore(Path.home() / '.agent-mem/memory')
+    vs = VectorStore(memory_home() / 'memory')
     print(f"📊 向量库: {vs.get_stats()}")
     print("同步记忆文件...")
     c = vs.sync_from_memory_file()

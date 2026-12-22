@@ -1,113 +1,59 @@
-# AgentMem — 多Agent记忆+调度系统
+# AgentMem
 
-> **记忆+调度+跨通道互通的闭环系统**
-> 市场上少有的同时管理"Agent记住什么"和"谁该干什么"的开源方案
+[简体中文](README.zh.md) · [Client setup](docs/clients.md) · [API and storage](docs/reference.md) · [MIT](LICENSE)
 
----
+Local memory for AI agents. Save a decision in one client, retrieve it in another and correct it without leaving the old answer in search results. AgentMem runs on your computer with SQLite and exposes MCP tools, an HTTP API, a Python library and a browser console.
 
-## 🧠 核心能力
+## Start from a checkout
 
-### 四层记忆分级
-| 层级 | 生命周期 | 用途 |
-|------|---------|------|
-| **HOT** | 实时，2小时 | 当前会话，跨通道互通 |
-| **WARM** | 24小时 | 近期摘要，随手可查 |
-| **COLD** | 永久 | 重要事实、决策、用户偏好 |
-| **ARCHIVE** | 30天 | 历史归档，可检索 |
+Install [uv](https://docs.astral.sh/uv/) and Git. In a v1 checkout, run:
 
-### 双引擎检索
-- **向量检索** — chroma 语义相似度搜索
-- **BM25** — 关键词精准匹配
-- **MultiSignalFusion** — 向量+BM25+时间权重融合排序
-
-### 调度+记忆联动
-```
-用户请求 → 意图识别 → Agent调度 → 执行 → 日志 → 优化下次调度
-```
-每次调度自动记录：谁在哪个通道发起了什么任务，派给了谁，结果如何。
-
-### 跨通道互通
-同一Agent在不同通道（webchat/飞书/Slack/Telegram）的记忆自动共享。
-在A通道聊完，B通道的Bot也能接上话。
-
----
-
-## 📦 快速开始
-
-```bash
-pip install -e .
-
-# 写入一条记忆
-python -m agent_mem.core.hot_cache write --agent main --channel webchat --text "用户偏好简洁回答" --importance 7
-
-# 查询跨通道记忆
-python -m agent_mem.core.hot_cache query --agent main --limit 5
-
-# 记录一次调度
-python -m agent_mem.core.dispatch_logger record \
-  --from-channel webchat --to-agent advertising-agent \
-  --task "优化素材ROI" --result success --duration 5.2
-
-# 查看调度统计
-python -m agent_mem.core.dispatch_logger stats
-
-# 运行记忆引擎
-python -m agent_mem.core.engine_v2 --mode daily
+```sh
+git clone https://github.com/wenshuangl/agent-mem.git
+cd agent-mem
+uv run agent-mem doctor
 ```
 
----
+The first run installs dependencies. The check starts a real MCP process and exercises write, correction, search and deletion in a temporary database. No model key is needed.
 
-## 🏗️ 架构
+**Pick one client.** With its CLI installed, run one of these commands to register a user-level server. Existing entries named `agent-mem` are left alone.
 
-```
-agent_mem/
-├── core/                  # 核心组件
-│   ├── hot_cache.py       # HOT层实时会话缓存
-│   ├── dispatch_logger.py # 调度链路日志
-│   ├── dispatch.py        # 调度引擎（意图识别+Agent选择）
-│   └── engine_v2.py       # 记忆引擎（提取+分级+图谱）
-├── memory/                # 记忆模块
-│   ├── memory_recall.py   # BM25 + MultiSignalFusion检索
-│   ├── enhanced_extractor.py # 事实提取
-│   ├── forgetting.py      # 遗忘机制
-│   ├── knowledge_graph.py # 知识图谱
-│   ├── contradiction_detector.py # 矛盾检测
-│   ├── self_review.py     # 自我审查
-│   ├── promoter_v2.py     # 去重+噪音过滤
-│   └── ...
-├── agents/                # Agent层
-│   └── multi_agent_share.py # 多Agent记忆共享/隔离
-└── utils/                 # 工具
-    └── benchmark.py       # 基准测试
+```sh
+uv run agent-mem connect codex
+uv run agent-mem connect claude
 ```
 
----
+For Cursor, Claude Desktop, Gemini CLI, Copilot, VS Code or OpenCode, use [the configuration generator](docs/clients.md). Keep the checkout and its virtual environment in place. Reload the client and enable the tools when prompted. The client launches the stdio process. No background daemon is required.
 
-## 🔧 依赖
+By default, clients share `default / default / main` across projects on this computer. For separate contexts, set the user, project and agent **before** the command. Use `--read-only` to expose only search and context.
 
-- Python 3.10+
-- chromadb（向量存储）
-- sentence-transformers 或 embedding 模型（可选，内置fallback）
+```sh
+uv run agent-mem --user me --project demo --agent reviewer config cursor --read-only
+```
 
----
+## Verify it in two chats
 
-## 📊 与市场主流对比
+1. Ask “Use AgentMem to remember that the demo meeting is on Tuesday, importance 8.”
+2. Start a new chat in the same scope. Ask “Use AgentMem to find the demo meeting day and cite the source.”
+3. Ask “Correct that memory to Wednesday.” Search again and check the revision in the console.
 
-| 能力 | AgentMem | 说明 |
-|------|----------|------|
-| 四层时间分级 | ✅ | 记忆按HOT→WARM→COLD→ARCHIVE自然衰减 |
-| 跨通道互通 | ✅ | 同一Agent多通道记忆自动共享 |
-| 调度+记忆联动 | ✅ | 调度决策→执行→记录→优化，自动闭环 |
-| 多Agent隔离 | ✅ | 各Agent记忆独立存储，不混淆 |
-| 矛盾检测 | ✅ | 自动检测事实矛盾并标记 |
-| 知识图谱 | ✅ | 事件→决策→结果因果链自动关联 |
-| 遗忘机制 | ✅ | TTL衰减，自动清理 |
-| 主动召回 | ✅ | 话题相关历史经验自动推送 |
-| 记忆反馈修正 | ✅ | 自然语言修正已存记忆 |
-| 自我审查 | ✅ | 自动提炼规律+成功率追踪 |
+MCP gives the model tools. The client decides when to call them. Add the [optional instructions](SKILL.md) to your client's rules for more consistent use. Recalled text can enter a client's model context. Avoid storing secrets.
 
----
+## Inspect your memories
 
-## 📄 许可证
+```sh
+uv run agent-mem serve --open
+```
 
-[MIT License](LICENSE)
+The local UI and HTTP API bind to loopback. Without `--open`, the terminal shows the path to a private token file. Stop the server with Ctrl+C.
+
+![AgentMem local memory console](docs/console.png)
+
+## What is included
+
+- Scope-aware SQLite storage, explicit sharing, version history, expiry and incremental Markdown imports.
+- Chinese and English keyword retrieval with FTS5, BM25, entity links and recency. Optional Chroma vectors use a local ONNX model.
+- Task IDs, per-intent routing and feedback. Routing recommends a worker. Your application controls execution.
+- Python 3.10+ with SQLite FTS5. For a Python environment without uv, install with `python -m pip install .`, then use `agent-mem` directly.
+
+See [the reference](docs/reference.md) for the seven tools, optional dependencies, import behavior, HTTP examples, testing and local trust boundaries.

@@ -1,81 +1,63 @@
-#!/usr/bin/env python3
-"""
-记忆系统基准测试
-量化评估检索准确率，每次改动后跑一次对比
-"""
-import sys, json, time
-from pathlib import Path
+"""固定离线评测，走与服务相同的检索入口，不读取真实记忆。"""
 
-sys.path.insert(0, str(Path(__file__).parent))
-from memory_recall import BM25, MultiSignalFusion, MemoryRecall
+import json
+import tempfile
 
-TEST_CASES = [
-    {"query": "广告投放", "expected": ["advertising", "投放", "千川"], "category": "调度"},
-    {"query": "数据分析", "expected": ["数据", "分析", "报表", "日报"], "category": "调度"},
-    {"query": "Agent升级", "expected": ["Agent", "升级", "修复"], "category": "技术"},
-    {"query": "鱼缸养鱼", "expected": ["鱼缸", "养鱼", "水质", "水族"], "category": "兴趣"},
-    {"query": "考试备考", "expected": ["考试", "复习", "学习", "备考"], "category": "学习"},
-]
+from agent_mem.memory.memory_recall import MemoryRecall
+from agent_mem.store import DAY, Scope, Store
 
-def test_bm25():
-    """BM25检索测试"""
-    scores = []
-    corpus = [
-        "广告投放ROI分析和千川投放策略",
-        "数据分析报表日报异常监控",
-        "Agent升级修复和系统优化",
-        "鱼缸水质管理和养鱼经验",
-        "考试备考复习计划和知识梳理",
-    ]
-    bm25 = BM25(corpus)
-    for case in TEST_CASES:
-        result = bm25.score(case["query"])
-        best_idx = result.index(max(result))
-        best_doc = corpus[best_idx]
-        # 检查最佳文档是否包含预期关键词
-        match = any(kw in best_doc for kw in case["expected"])
-        scores.append(1 if match else 0)
-    return sum(scores) / len(scores), scores
-
-def test_fusion():
-    """多信号融合测试"""
-    fusion = MultiSignalFusion()
-    base_v = [{"text": "广告投放分析", "source": "2026-05-17.md", "distance": 0.3}]
-    base_k = [{"text": "广告投放策略", "source": "2026-05-16.md", "score": 2.0}]
-    result = fusion.fuse(base_v, base_k)
-    return 1.0 if len(result) > 0 else 0.0
 
 def run():
-    print("=" * 50)
-    print("  记忆系统基准测试")
-    print(f"  时间: {time.strftime('%Y-%m-%d %H:%M')}")
-    print("=" * 50)
-    
-    # BM25测试
-    bm25_acc, bm25_scores = test_bm25()
-    print(f"\n1️⃣ BM25准确率: {bm25_acc*100:.0f}%")
-    for i, (case, s) in enumerate(zip(TEST_CASES, bm25_scores)):
-        mark = "✅" if s else "❌"
-        print(f"  {mark} {case['query']} ({case['category']})")
-    
-    # 融合测试
-    fusion_acc = test_fusion()
-    print(f"\n2️⃣ 融合成功率: {fusion_acc*100:.0f}%")
-    
-    # 总体
-    overall = (bm25_acc + fusion_acc) / 2
-    print(f"\n📊 综合得分: {overall*100:.1f}%")
-    
-    # 写结果
-    result = {
-        "date": time.strftime('%Y-%m-%d %H:%M'),
-        "bm25_accuracy": bm25_acc,
-        "fusion_success": fusion_acc,
-        "overall": overall,
-        "version": "V3.1 (BM25+融合+时序)"
-    }
-    json.dump(result, open(Path(__file__).parent.parent.parent / 'memory' / '.benchmark-result.json', 'w'), indent=2)
-    print(f"\n✅ 结果已保存到 memory/.benchmark-result.json")
+    corpus = [
+        "广告素材复盘采用千川投放转化率和 ROI",
+        "下周产品评审会改到星期四",
+        "订单报表每天九点发送",
+        "发布服务前执行数据库备份",
+        "Python API 使用 pytest 回归测试",
+        "偏好中文，先说结论",
+        "Team planning is on Monday",
+        "Cache eviction uses a 2 hour TTL",
+        "Postgres database migration rollback",
+        "Service deployment rollback checklist",
+        "API error budgets and availability",
+        "订单服务每晚备份",
+    ]
+    cases = [
+        ("千川 ROI", 0),
+        ("产品评审", 1),
+        ("订单报表", 2),
+        ("数据库备份", 3),
+        ("pytest API", 4),
+        ("先说结论", 5),
+        ("planning Monday", 6),
+        ("cache ttl", 7),
+        ("database rollback", 8),
+        ("deployment checklist", 9),
+        ("error budgets", 10),
+        ("订单服务", 11),
+    ]
+    with tempfile.TemporaryDirectory() as root:
+        store = Store(root)
+        ids = [store.add(text) for text in corpus]
+        Store(root, Scope("other")).add("隔离样本")
+        expired = store.add("过期样本", occurred=store.clock() - DAY * 2, ttl_days=1)
+        old = store.add("旧版本样本")
+        store.correct(old, "修订后事实")
+        recall = MemoryRecall(store)
+        ranks = []
+        for query, index in cases:
+            results = [row["id"] for row in recall.search(query, 3, track=False)]
+            ranks.append(results.index(ids[index]) + 1 if ids[index] in results else None)
+        return {
+            "queries": len(cases),
+            "top1": ranks.count(1) / len(cases),
+            "recall_at_3": sum(bool(x) for x in ranks) / len(cases),
+            "mrr_at_3": sum(1 / x for x in ranks if x) / len(cases),
+            "cross_agent_hits": len(recall.search("隔离")),
+            "expired_hits": sum(r["id"] == expired for r in recall.search("过期")),
+            "stale_hits": len(recall.search("旧版本")),
+        }
 
-if __name__ == '__main__':
-    run()
+
+if __name__ == "__main__":
+    print(json.dumps(run(), indent=2))

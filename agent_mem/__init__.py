@@ -1,2 +1,3 @@
-"""AgentMem — 多Agent记忆+调度系统"""
-__version__ = "0.1.0"
+"""AgentMem 本地记忆与调度。"""
+
+__version__ = "1.0.0"

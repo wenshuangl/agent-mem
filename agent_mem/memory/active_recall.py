@@ -201,8 +201,9 @@ class ActiveRecall:
         }
 
 if __name__ == '__main__':
-    home = Path.home()
-    recall = ActiveRecall(home / '.agent-mem/memory')
+    from agent_mem.store import home as memory_home
+    home = memory_home()
+    recall = ActiveRecall(home / 'memory')
     
     # 测试主动召回
     test_topics = ['Agent', '记忆系统', '飞书']

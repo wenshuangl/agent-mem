@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-mem"
+version = "1.0.0"
+description = "Local, scoped memory and task routing for MCP clients and Python agents"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "MIT"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "mcp>=1.12,<2",
+  "httpx>=0.27,<1",
+]
+
+[project.urls]
+Repository = "https://github.com/wenshuangl/agent-mem"
+
+[project.optional-dependencies]
+vector = ["chromadb>=1,<2", "tokenizers>=0.20,<0.23"]
+test = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[project.scripts]
+agent-mem = "agent_mem.cli:main"
+agent-mem-mcp = "agent_mem.mcp_server:main"
+
+[tool.setuptools.packages.find]
+include = ["agent_mem*"]
+
+[tool.setuptools.package-data]
+agent_mem = ["web/*"]
+
+[tool.ruff]
+line-length = 100

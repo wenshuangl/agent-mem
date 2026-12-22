@@ -188,8 +188,9 @@ class MemoryForgetting:
         }
 
 if __name__ == '__main__':
-    home = Path.home()
-    forgetting = MemoryForgetting(home / '.agent-mem/memory')
+    from agent_mem.store import home as memory_home
+    home = memory_home()
+    forgetting = MemoryForgetting(home / 'memory')
     
     result = forgetting.run()
     print(f"📊 遗忘统计: {json.dumps(result, indent=2)}")

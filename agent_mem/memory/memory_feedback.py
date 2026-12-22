@@ -14,6 +14,8 @@ class MemoryFeedback:
     """记忆反馈处理器 - 处理用户的修正和补充"""
     
     def __init__(self, memory_dir: Path):
+        memory_dir.mkdir(parents=True, exist_ok=True)
+        self.memory_dir = memory_dir
         self.feedback_file = memory_dir / '.memory-feedback.json'
         self.corrections_file = memory_dir / '.memory-corrections.json'
         self.data = self._load()
@@ -113,7 +115,7 @@ class MemoryFeedback:
         
         elif ftype == 'correct':
             # 修正类：有明确的修正
-            parts = re.split(r'(应该是|正确的是|改成了|改成)', text)
+            parts = re.split(r'(应该是|正确的是|改成了|改成|改为)', text)
             if len(parts) >= 3:
                 return {
                     'feedback_type': 'correct',
@@ -185,10 +187,27 @@ class MemoryFeedback:
         feedback = self.data['pending'][feedback_index]
         
         if action == 'apply':
+            from agent_mem.store import Store
+            from agent_mem.ingest import sync_markdown
+            original=feedback.get("original_hint","").strip()
+            corrected=feedback.get("corrected","").strip()
+            if not original or not corrected:
+                return {"status":"error","reason":"explicit_correction_required"}
+            store=Store(self.memory_dir.parent)
+            sync_markdown(store)
+            with store.connect(True) as db:
+                matches=[r for r in store.rows(archive=True,owned=True,db=db) if original in r["text"]]
+                if len(matches)!=1:
+                    return {"status":"error","reason":"ambiguous_or_missing"}
+                row=matches[0]
+                # “项目周会时间是每周二改成每周三” 保留主语和谓词。
+                if "是" in original and "是" not in corrected:
+                    corrected=original.rsplit("是",1)[0]+"是"+corrected
+                store.correct(row["id"],row["text"].replace(original,corrected,1),row["revision"],db=db)
             # 创建修正规则
             correction = {
                 'original_pattern': feedback.get('original_hint', '')[:100],
-                'corrected': feedback.get('corrected', '')[:100],
+                'corrected': corrected,
                 'feedback_type': feedback.get('feedback_type'),
                 'created_at': datetime.now().isoformat(),
                 'use_count': 0
@@ -245,8 +264,9 @@ class MemoryFeedback:
         }
 
 if __name__ == '__main__':
-    home = Path.home()
-    fb = MemoryFeedback(home / '.agent-mem/memory')
+    from agent_mem.store import home as memory_home
+    home = memory_home()
+    fb = MemoryFeedback(home / 'memory')
     
     # 测试反馈检测
     tests = [

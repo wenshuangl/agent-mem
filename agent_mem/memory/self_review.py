@@ -367,8 +367,9 @@ class SelfReview:
         }
 
 if __name__ == '__main__':
-    home = Path.home()
-    review = SelfReview(home / '.openclaw/workspace/memory')
+    from agent_mem.store import home as memory_home
+    home = memory_home()
+    review = SelfReview(home / 'memory')
     text = review.get_daily_review_text()
     print(text)
     

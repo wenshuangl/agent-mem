@@ -170,7 +170,8 @@ class ContradictionDetector:
 
 if __name__ == '__main__':
     from pathlib import Path
-    home = Path.home()
-    detector = ContradictionDetector(home / '.agent-mem/memory')
+    from agent_mem.store import home as memory_home
+    home = memory_home()
+    detector = ContradictionDetector(home / 'memory')
     summary = detector.get_summary()
     print(f"📊 矛盾检测统计: {json.dumps(summary, indent=2, ensure_ascii=False)}")

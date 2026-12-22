@@ -23,3 +23,7 @@ Thumbs.db
 # Environment
 .env
 *.env.local
+
+.venv/
+.pytest_cache/
+.ruff_cache/

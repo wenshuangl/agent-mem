@@ -25,8 +25,9 @@ class MultiAgentMemory:
             try:
                 with open(self.share_config_file, 'r') as f:
                     return json.load(f)
-            except:
-                pass
+            except (ValueError,OSError):
+                # 配置损坏时默认拒绝，避免意外恢复历史授权。
+                return {"isolation":[], "share_rules":{}, "default_rules":{}}
         return {
             'share_rules': {},    # {category: {agents: [], enabled: bool}}
             'default_rules': {
@@ -36,7 +37,7 @@ class MultiAgentMemory:
                 'finance': {'agents': ['finance-assistant'], 'enabled': True},
                 'general': {'agents': ['*'], 'enabled': False},      # 一般记忆不默认共享
             },
-            'isolation': ['personal', 'preference']  # 永远不共享的类别
+            'isolation': ['person', 'personal', 'preference']  # 永远不共享的类别
         }
     
     def _load_log(self) -> Dict:
@@ -61,7 +62,7 @@ class MultiAgentMemory:
     
     def set_share_rule(self, category: str, agents: List[str], enabled: bool = True):
         """设置某类记忆的共享规则"""
-        if category in self.config['isolation']:
+        if category in {'personal', 'person', 'preference'} or category in self.config['isolation']:
             return {'status': 'error', 'reason': f'{category} is in isolation list'}
         
         self.config['share_rules'][category] = {
@@ -74,7 +75,7 @@ class MultiAgentMemory:
     def can_share(self, category: str, target_agent: str) -> bool:
         """检查某类记忆是否可以共享给某个Agent"""
         # 检查隔离列表
-        if category in self.config['isolation']:
+        if category in {'personal', 'person', 'preference'} or category in self.config['isolation']:
             return False
         
         # 检查自定义规则
@@ -152,8 +153,9 @@ class MultiAgentMemory:
         }
 
 if __name__ == '__main__':
-    home = Path.home()
-    mshare = MultiAgentMemory(home / '.agent-mem/memory')
+    from agent_mem.store import home as memory_home
+    home = memory_home()
+    mshare = MultiAgentMemory(home / 'memory')
     
     # 测试
     print("=== 共享规则测试 ===")

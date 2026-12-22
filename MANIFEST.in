@@ -1,0 +1,5 @@
+include README.zh.md SKILL.md pytest.ini uv.lock
+recursive-include docs *.md *.png
+recursive-include examples *.py *.json
+recursive-include scripts *.py
+recursive-include tests *.py

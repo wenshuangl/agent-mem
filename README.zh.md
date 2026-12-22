@@ -1,79 +1,56 @@
-# AgentMem — 多Agent记忆+调度系统
+# AgentMem
 
-> **同时管理「Agent该记住什么」和「谁该去干什么」的开源方案**
-> 市场上首个记忆+调度联动的闭环系统
+[English](README.md) · [接入说明](docs/clients.md) · [接口与数据](docs/reference.md) · [MIT](LICENSE)
 
----
+让不同 AI 客户端共享一份本地记忆。你可以在一个客户端保存项目决定，在另一个客户端查来源、改内容，或者让不同项目各自独立。默认使用 SQLite，基础检索不需要模型密钥。
 
-## 🧠 核心特色
+## 第一次使用
 
-### 四层记忆分级
-| 层级 | 生命周期 | 用途 |
-|------|---------|------|
-| **HOT** | 实时，2小时 | 当前会话，跨通道互通 |
-| **WARM** | 24小时 | 近期摘要，随手可查 |
-| **COLD** | 永久 | 重要事实、决策、用户偏好 |
-| **ARCHIVE** | 30天 | 历史归档，可检索 |
+先安装 [uv](https://docs.astral.sh/uv/) 和 Git。以下命令适用于包含 v1 的仓库版本。
 
-### 跨通道互通
-同一Agent在不同通道（webchat/飞书/Slack/Telegram）的记忆自动共享。
-在A通道聊完，B通道的Bot也能接上话。
-
-### 调度+记忆闭环
-```
-用户请求 → 意图识别 → Agent调度 → 执行 → 日志 → 优化下次调度
-```
-每次调度自动记录完整链路，下次优先选成功率高的Agent。
-
-### 17个记忆模块
-事实提取、BM25+向量融合检索、矛盾检测、知识图谱、遗忘机制、
-主动召回、记忆反馈修正、自我审查……覆盖记忆全生命周期。
-
----
-
-## 📦 快速开始
-
-```bash
-pip install -e .
-
-# 写入一条记忆
-python -m agent_mem.core.hot_cache write --agent main --channel webchat --text "用户偏好简洁回答" --importance 7
-
-# 跨通道查询（查所有通道）
-python -m agent_mem.core.hot_cache query --agent main --limit 5
-
-# 查看调度统计
-python -m agent_mem.core.dispatch_logger stats
-
-# 运行记忆引擎
-python -m agent_mem.core.engine_v2 --mode daily
+```sh
+git clone https://github.com/wenshuangl/agent-mem.git
+cd agent-mem
+uv run agent-mem doctor
 ```
 
----
+第一次运行自动安装依赖。看到 `"ok": true` 表示本机已通过 MCP 进程的写入、修正、检索与删除自检。自检使用临时数据。
 
-## 📊 与市场主流对比
+**已装 Codex CLI 或 Claude Code 的用户，按需选一条。**
 
-| 能力 | AgentMem | 说明 |
-|------|----------|------|
-| 四层时间分级 | ✅ | 记忆按HOT→WARM→COLD→ARCHIVE自然衰减 |
-| 跨通道互通 | ✅ | 同一Agent多通道记忆自动共享 |
-| 调度+记忆联动 | ✅ | 调度决策→执行→记录→优化，自动闭环 |
-| 多Agent隔离 | ✅ | 各Agent记忆独立存储，不混淆 |
-| 矛盾检测 | ✅ | 自动检测事实矛盾并标记 |
-| 知识图谱因果链 | ✅ | 事件→决策→结果因果链自动关联 |
-| 遗忘机制 | ✅ | TTL衰减，自动清理 |
-| 主动召回 | ✅ | 话题相关历史经验自动推送 |
-| 记忆反馈修正 | ✅ | 自然语言修正已存记忆 |
-| 自我审查 | ✅ | 自动提炼规律+成功率追踪 |
-| 零外部依赖 | ✅ | 纯Python，只有一个第三方包依赖 |
+```sh
+uv run agent-mem connect codex
+uv run agent-mem connect claude
+```
 
----
+这会调用对应客户端的 CLI 注册用户级 MCP 服务，已有同名配置会保留。重载客户端，在提示时启用工具。之后客户端会按需启动记忆进程，平时不用开网页或手动运行服务。请保留仓库及其虚拟环境。
 
-## 📄 协议
-MIT License — 随便用，随便改，随便发。
+**其他客户端**可以生成适合本机的配置，例如 `uv run agent-mem config cursor`。把配置合并进已有文件。[查看全部客户端和使用规则](docs/clients.md)。
 
----
+默认所有客户端共用 `default / default / main`，不会根据当前文件夹自动切换记忆。要隔离项目或只允许读取，可以这样生成配置。
 
-## 🌐 链接
-- GitHub: https://github.com/wenshuangl/agent-mem
-- 项目介绍: [INTRO.md](INTRO.md) (中英双语)
+```sh
+uv run agent-mem --user me --project demo --agent reviewer config cursor --read-only
+```
+
+## 验收跨会话记忆
+
+1. 告诉 Agent「用 AgentMem 记住，演示项目每周二开会，重要度 8」。
+2. 新建会话，问「用 AgentMem 查演示项目什么时候开会，给我来源」。
+3. 告诉它「把这条记忆改成每周三」，再次查询应返回周三。旧版本可在管理台查看。
+
+接入后由客户端决定何时调用工具。可把 [使用规则](SKILL.md) 加到客户端指令中。发送给模型的检索结果仍会进入该客户端的上下文，避免保存密钥和不必要的个人信息。
+
+## 管理台
+
+```sh
+uv run agent-mem serve --open
+```
+
+网页和 HTTP API 仅监听本机。省略 `--open` 可查看令牌文件位置。按 Ctrl+C 退出。支持新增、搜索、编辑、版本回溯、删除和调度记录查询。
+
+![本地记忆管理台](docs/console.png)
+
+使用独立 Python 环境时也可执行 `python -m pip install .`，后续直接调用 `agent-mem`。需要 Python 3.10+ 和 SQLite FTS5。
+
+[接口与数据说明](docs/reference.md) 包含迁移预览、共享权限、向量检索、调度反馈、HTTP 和 Python 示例。
