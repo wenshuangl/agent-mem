@@ -1,0 +1,23 @@
+name: Feature request · 功能建议
+description: Describe a workflow or integration you need. 请描述具体使用场景。
+title: "[Feature] "
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow · 使用场景
+      description: What are you trying to accomplish and where do you get stuck?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Desired behavior · 期望行为
+      description: Include a fictional example and how you would verify the result.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints · 使用限制
+      description: Mention relevant clients, offline requirements or privacy boundaries. Do not include private data.

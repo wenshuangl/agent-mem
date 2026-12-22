@@ -27,3 +27,8 @@ Thumbs.db
 .venv/
 .pytest_cache/
 .ruff_cache/
+
+# Local workspace files and generated client registrations
+agent-mem.sqlite3*
+access-*.token
+.mcp.json

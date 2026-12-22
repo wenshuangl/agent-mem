@@ -1,0 +1,50 @@
+name: Bug report · 问题反馈
+description: Report a reproducible problem using fictional data. 请使用虚构数据。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please omit tokens, private paths and real memories. For sensitive concerns see [SECURITY.md](https://github.com/wenshuangl/agent-mem/blob/main/SECURITY.md).
+  - type: input
+    id: environment
+    attributes:
+      label: Environment · 运行环境
+      description: Include OS, Python, AgentMem version or commit and client name.
+      placeholder: macOS, Python 3.12, AgentMem 1.0.0, CLI
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area · 涉及功能
+      options:
+        - Setup or MCP
+        - Import or storage
+        - Retrieval or sharing
+        - HTTP or console
+        - Task routing
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce · 复现步骤
+      description: Give the shortest example with synthetic notes. Include the scope and vector setting if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result · 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Actual result · 实际结果
+      description: Provide a sanitized error and whether the doctor command passed.
+    validations:
+      required: true

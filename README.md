@@ -1,59 +1,65 @@
 # AgentMem
 
-[简体中文](README.zh.md) · [Client setup](docs/clients.md) · [API and storage](docs/reference.md) · [MIT](LICENSE)
+[![Python CI](https://github.com/wenshuangl/agent-mem/actions/workflows/python-ci.yml/badge.svg?branch=main)](https://github.com/wenshuangl/agent-mem/actions/workflows/python-ci.yml)
+[简体中文](README.zh.md) · [MCP clients](docs/clients.md) · [API](docs/api.md) · [Upgrade from v0.2](docs/migration.md) · [MIT](LICENSE)
 
-Local memory for AI agents. Save a decision in one client, retrieve it in another and correct it without leaving the old answer in search results. AgentMem runs on your computer with SQLite and exposes MCP tools, an HTTP API, a Python library and a browser console.
+**Local memory your agents can share, correct and forget.** Record a project decision in one chat and retrieve it in another. A correction creates a new revision, takes the old text out of search and revokes access to the previous revision.
 
-## Start from a checkout
+AgentMem runs on your machine. The default search uses SQLite FTS5 and BM25 with Chinese and English text. No embedding download, model key or background service is required for the default MCP setup.
 
-Install [uv](https://docs.astral.sh/uv/) and Git. In a v1 checkout, run:
+## Try it before connecting an agent
+
+Install [uv](https://docs.astral.sh/uv/) and Git. You can also [download the source ZIP](https://github.com/wenshuangl/agent-mem/archive/refs/heads/main.zip), unpack it and run the last two commands inside the extracted folder.
 
 ```sh
 git clone https://github.com/wenshuangl/agent-mem.git
 cd agent-mem
 uv run agent-mem doctor
+uv run python examples/quick_start.py
 ```
 
-The first run installs dependencies. The check starts a real MCP process and exercises write, correction, search and deletion in a temporary database. No model key is needed.
+The first run installs dependencies. Look for `"ok": true` and seven tools. The example shares an API decision, corrects it and checks that the old share stops working. Both commands use disposable databases.
 
-**Pick one client.** With its CLI installed, run one of these commands to register a user-level server. Existing entries named `agent-mem` are left alone.
+## Connect a client
 
-```sh
-uv run agent-mem connect codex
-uv run agent-mem connect claude
-```
+With the corresponding CLI installed, **choose one command**. Each registers a user-level server called `agent-mem` and leaves an existing entry untouched.
 
-For Cursor, Claude Desktop, Gemini CLI, Copilot, VS Code or OpenCode, use [the configuration generator](docs/clients.md). Keep the checkout and its virtual environment in place. Reload the client and enable the tools when prompted. The client launches the stdio process. No background daemon is required.
+| Client | Run from the checkout |
+| --- | --- |
+| Codex | `uv run agent-mem connect codex` |
+| Claude Code | `uv run agent-mem connect claude` |
+| Cursor, Gemini CLI, Claude Desktop, Copilot, VS Code, OpenCode | [Generate a local configuration](docs/clients.md) |
+| Python or any HTTP client | [Use the library or the loopback API](docs/api.md) |
 
-By default, clients share `default / default / main` across projects on this computer. For separate contexts, set the user, project and agent **before** the command. Use `--read-only` to expose only search and context.
+Keep the checkout and its virtual environment in place. Reload the client and enable the tools. Your client starts the MCP process over stdio. It decides when to call tools. For more consistent use, add the [suggested instructions](SKILL.md) to your client rules.
 
-```sh
-uv run agent-mem --user me --project demo --agent reviewer config cursor --read-only
-```
+> [!IMPORTANT]
+> The default identity is `default / default / main` across **all folders**. Clients using the same data directory and identity share access. For project isolation, generate a project-specific entry before connecting. For example, `uv run agent-mem --project demo --agent reviewer config cursor --read-only` exposes only search and context.
 
-## Verify it in two chats
+### Check continuity in two chats
 
 1. Ask “Use AgentMem to remember that the demo meeting is on Tuesday, importance 8.”
-2. Start a new chat in the same scope. Ask “Use AgentMem to find the demo meeting day and cite the source.”
-3. Ask “Correct that memory to Wednesday.” Search again and check the revision in the console.
+2. Start a fresh chat in the same scope. Ask “Search AgentMem for the demo meeting. What day is it? Show the source.”
+3. Ask “Correct that memory to Wednesday.” Verify the client called `correct` with the existing ID. A search should return Wednesday. The owner can still inspect the Tuesday revision.
 
-MCP gives the model tools. The client decides when to call them. Add the [optional instructions](SKILL.md) to your client's rules for more consistent use. Recalled text can enter a client's model context. Avoid storing secrets.
-
-## Inspect your memories
+## Open the local console
 
 ```sh
 uv run agent-mem serve --open
 ```
 
-The local UI and HTTP API bind to loopback. Without `--open`, the terminal shows the path to a private token file. Stop the server with Ctrl+C.
+Search, edit, inspect history and delete records. The server listens on loopback. Without `--open`, the terminal prints the path of the access token file. Stop with Ctrl+C.
 
-![AgentMem local memory console](docs/console.png)
+![Local console showing scoped memory entries, sources and revisions](docs/console.png)
 
-## What is included
+## Choose a workflow
 
-- Scope-aware SQLite storage, explicit sharing, version history, expiry and incremental Markdown imports.
-- Chinese and English keyword retrieval with FTS5, BM25, entity links and recency. Optional Chroma vectors use a local ONNX model.
-- Task IDs, per-intent routing and feedback. Routing recommends a worker. Your application controls execution.
-- Python 3.10+ with SQLite FTS5. For a Python environment without uv, install with `python -m pip install .`, then use `agent-mem` directly.
+| Goal | Guide |
+| --- | --- |
+| Bring over Markdown notes or v0.2 HOT files | [Preview, import and rollback](docs/migration.md) |
+| Understand retention, sharing and optional vector search | [Storage and API](docs/api.md) |
+| Recommend a worker and record the outcome | [Task routing](docs/api.md#task-routing) |
+| Debug a missing tool or empty search | [Troubleshooting](docs/clients.md#troubleshooting) |
+| Review changes or contribute | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) |
 
-See [the reference](docs/reference.md) for the seven tools, optional dependencies, import behavior, HTTP examples, testing and local trust boundaries.
+Requires Python 3.10+ and SQLite with FTS5 and JSON support. In a dedicated Python environment, `python -m pip install .` also works. Run `agent-mem` directly in that environment.

@@ -1,5 +1,7 @@
 # AgentMem 1.0 · 接口与数据
 
+[中文首页](../README.zh.md) · [English](api.md) · [迁移与恢复](migration.md)
+
 ## 数据放在哪里
 
 默认为 `~/.agent-mem`，可用环境变量 `AGENT_MEM_HOME` 指定独立目录。多客户端共享时，确保各进程使用同一目录和身份。使用 SQLite FTS5、JSON 函数和 WAL，建议本机磁盘。单个服务实例固定一个用户、项目和 Agent。不同用户或项目使用不同数据库。同一空间的 Agent 通过所有者和授权表隔离。项目名不会随当前目录自动变化。
@@ -40,9 +42,9 @@ uv run agent-mem status
 uv run agent-mem graph
 ```
 
-第一条预览数量，第二条在单次事务中写入默认空间。导入范围为指定目录下的 `MEMORY.md`、`memory/*.md`、`memory/hot_cache/<agent>.json`。HOT JSON 为包含 text、channel、timestamp 和可选 importance 的数组。旧系统广播产生的 internal 条目会跳过。旧调度统计、反馈规则和派生索引不会自动迁移。导入前先备份，预览不会修改原始文件。
+第一条执行校验和去重后回滚预览事务，可能创建空库。第二条在单次事务中写入默认空间。导入范围为指定目录下的 `MEMORY.md`、`memory/*.md`、`memory/hot_cache/<agent>.json`。HOT JSON 为包含 text、channel、timestamp 和可选 importance 的数组。旧系统广播产生的 internal 条目会跳过。旧调度统计、反馈规则和派生索引不会自动迁移。导入前先备份，预览不会修改原始文件。
 
-`daily` 只同步当前空间自己的 Markdown，归属 main。文件名以 YYYY-MM-DD 开头时使用该日 UTC 零点，否则使用修改时间。逐行提取，跳过标题、引用和空行，同文件相同正文只计一次。MEMORY.md 内容至少为重要度 7。同步时移除来源中消失的行及其导入版本，手动新增的独立记忆不受影响。对其他目录再次运行 migrate --apply 才会重新同步该目录。某行被手动删除后，未改变的来源不会使它复活。
+`daily` 只同步当前空间自己的 Markdown，归属 main。文件名以 YYYY-MM-DD 开头时使用该日 UTC 零点，否则使用修改时间。逐行提取，跳过标题、引用和空行，同文件相同正文只计一次。MEMORY.md 内容至少为重要度 7。来源行消失时，未修正的导入记录会移除。手工修订过的记录及版本历史保留，计入 preserved_edits。独立新增的记忆不受影响。对其他目录再次运行 migrate --apply 才会重新同步该目录。某行被手动删除后，未改变的来源不会使它复活。
 
 ## MCP 工具和接入
 
