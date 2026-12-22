@@ -34,6 +34,8 @@ def test_config(client, store):
     assert entry["args"] == [
         "-m",
         "agent_mem.mcp_server",
+        "--home",
+        str(store.root),
         "--agent",
         "helper",
         "--user",
@@ -107,3 +109,19 @@ def test_export_only_current_owner(store, tmp_path):
     out = path.read_text(encoding="utf8")
     assert "已更新" in out and "原文" not in out and "其他人的记录" not in out
     assert subprocess.run(cmd, check=False).returncode != 0
+
+
+@pytest.mark.asyncio
+async def test_generated_config_uses_selected_directory_when_client_env_changes(store, tmp_path):
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
+    store.add("selected workspace")
+    entry = json.loads(config("generic", Scope(), True))["mcpServers"]["agent-mem"]
+    other = tmp_path / "different home"
+    server = StdioServerParameters(**entry, cwd=tmp_path, env={"AGENT_MEM_HOME": str(other)})
+    async with stdio_client(server) as streams, ClientSession(*streams) as session:
+        await session.initialize()
+        result = await session.call_tool("search", {"query": "selected"})
+        assert result.structuredContent["result"][0]["text"] == "selected workspace"
+        assert not other.exists()

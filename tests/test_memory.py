@@ -290,3 +290,57 @@ def test_punctuation_does_not_return_unrelated_memories(store):
     recall = MemoryRecall(store)
     assert [r["text"] for r in recall.search("✅")] == ["部署成功 ✅"]
     assert not recall.search("!!!")
+
+
+def test_markdown_sync_preserves_manual_revisions(store):
+    source = store.directory / "meeting.md"
+    source.write_text("会议在周二", encoding="utf8")
+    sync_markdown(store)
+    mid = store.rows()[0]["id"]
+    store.correct(mid, "会议在周三", 1)
+    source.unlink()
+    stats = sync_markdown(store)
+    assert stats["removed"] == 0 and stats["preserved_edits"] == 1
+    source.write_text("会议在周二", encoding="utf8")
+    assert sync_markdown(store)["added"] == 0
+    assert [r["text"] for r in store.rows()] == ["会议在周三"]
+    assert len(store.history(mid)) == 2
+
+
+def test_migration_preview_validates_and_deduplicates(tmp_path, store):
+    old = tmp_path / "old" / "memory" / "hot_cache"
+    old.mkdir(parents=True)
+    path = old / "main.json"
+    row = {"channel": "cli", "timestamp": iso(store.clock()), "text": "测试"}
+    path.write_text(json.dumps([row, row]))
+    preview = migrate(store.root, old.parents[1])
+    assert preview["hot"] == 1 and not store.rows()
+    assert preview == migrate(store.root, old.parents[1], apply=True)
+    path.write_text(json.dumps([dict(row, timestamp="invalid")]))
+    with pytest.raises(ValueError):
+        migrate(store.root, old.parents[1])
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {},
+        None,
+        {
+            "isolation": [],
+            "default_rules": {},
+            "share_rules": {"tech": {"enabled": "false", "agents": "tech-expert"}},
+        },
+    ],
+)
+def test_invalid_rule_shape_denies_access(store, invalid):
+    mid = store.add("API 部署", category="tech")
+    store.share(mid, "tech-expert")
+    (store.directory / ".share-config.json").write_text(json.dumps(invalid))
+    assert not Store(scope=Scope("tech-expert")).rows()
+
+
+def test_english_word_prefix(store):
+    store.add("PostgreSQL deployment")
+    store.add("postcard")
+    assert [r["text"] for r in MemoryRecall(store).search("Postgres")] == ["PostgreSQL deployment"]

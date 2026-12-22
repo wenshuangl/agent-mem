@@ -1,18 +1,31 @@
-"""AgentMem 快速入门示例"""
-from agent_mem.core.hot_cache import write_conversation, query_recent, status
+"""Run a complete memory lifecycle without touching the user's workspace."""
 
-# 1. 写入记忆
-write_conversation("main", "webchat", "用户询问了记忆系统功能", importance=7)
-write_conversation("main", "webchat", "用户偏好简洁的技术型回答", importance=8)
+from tempfile import TemporaryDirectory
 
-# 2. 跨通道查询
-print("=== 跨通道记忆查询 ===")
-memories = query_recent("main", limit=5)
-for m in memories:
-    print(f"  [{m['channel']}] {m['text']}")
+from agent_mem.memory.memory_recall import MemoryRecall
+from agent_mem.store import Scope, Store
 
-# 3. 查看系统状态
-print("\n=== HOT缓存状态 ===")
-st = status()
-print(f"  总Agent数: {st.get('agents', 0)}")
-print(f"  总条目数: {st.get('total_entries', 0)}")
+
+def main():
+    with TemporaryDirectory(prefix="agentmem-demo-") as root:
+        writer = Store(root, Scope(agent="main", project="demo"))
+        peer = Store(root, Scope(agent="tech-expert", project="demo"))
+        mid = writer.add("The API sends JSON", category="tech", importance=8)
+        assert not MemoryRecall(peer).search("API")
+        writer.share(mid, peer.agent)
+        first = MemoryRecall(peer).search("API")[0]
+        print(f"Shared v{first['revision']} · {first['text']}")
+
+        writer.correct(mid, "The API sends JSON Lines", revision=1)
+        assert not MemoryRecall(peer).search("API")
+        print("The old share was revoked.")
+        current = MemoryRecall(writer).search("API")[0]
+        print(f"Owner v{current['revision']} · {current['text']}")
+        assert len(writer.history(mid)) == 2
+        writer.delete(mid, revision=2)
+        assert not MemoryRecall(writer).search("API")
+        print("Deleted both revisions. The temporary demo is complete.")
+
+
+if __name__ == "__main__":
+    main()

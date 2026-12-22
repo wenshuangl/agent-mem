@@ -32,7 +32,7 @@ def sync_markdown(store, root=None, *, dry_run=False, connection=None):
         if p.is_file() and not p.is_symlink() and not p.name.startswith(".")
     ]
     prefix = "md:" + digest(str(root)) + ":"
-    stats = {"files": len(paths), "added": 0, "removed": 0, "unchanged": 0}
+    stats = {"files": len(paths), "added": 0, "removed": 0, "unchanged": 0, "preserved_edits": 0}
     with nullcontext(connection) if connection is not None else store.connect(True) as db:
         old = {
             (r["source"], r["fingerprint"]): r["memory_id"]
@@ -56,28 +56,36 @@ def sync_markdown(store, root=None, *, dry_run=False, connection=None):
                     stats["unchanged"] += 1
                     continue
                 stats["added"] += 1
-                if not dry_run:
-                    score = fact["importance"]
-                    if src == "MEMORY.md":
-                        score = max(7, score)
-                    mid = store.add(
-                        text,
-                        channel="markdown",
-                        source=src,
-                        occurred=when,
-                        importance=score,
-                        category=fact["category"],
-                        db=db,
-                    )
-                    db.execute("INSERT INTO imports VALUES(?,?,?,?)", (store.agent, key, fp, mid))
-        stats["removed"] = len(old)
-        if not dry_run:
-            for (key, fp), mid in old.items():
-                store._purge(db, mid)
-                db.execute(
-                    "DELETE FROM imports WHERE owner=? AND source=? AND fingerprint=?",
-                    (store.agent, key, fp),
+                score = fact["importance"]
+                if src == "MEMORY.md":
+                    score = max(7, score)
+                mid = store.add(
+                    text,
+                    channel="markdown",
+                    source=src,
+                    occurred=when,
+                    importance=score,
+                    category=fact["category"],
+                    db=db,
                 )
+                db.execute("INSERT INTO imports VALUES(?,?,?,?)", (store.agent, key, fp, mid))
+        for (key, fp), mid in old.items():
+            row = db.execute(
+                "SELECT revision FROM memories WHERE id=? AND owner=?", (mid, store.agent)
+            ).fetchone()
+            # 保留用户手工更正及其来源指纹，原始行恢复时不能复活旧版本。
+            if row and row["revision"] > 1:
+                stats["preserved_edits"] += 1
+                continue
+            if row:
+                store._purge(db, mid)
+                stats["removed"] += 1
+            db.execute(
+                "DELETE FROM imports WHERE owner=? AND source=? AND fingerprint=?",
+                (store.agent, key, fp),
+            )
+        if dry_run:
+            db.rollback()
     return stats
 
 
@@ -92,7 +100,7 @@ def migrate(root, legacy, *, apply=False):
         if not p.is_symlink()
     }
     with store.connect(True) as db:
-        stats = sync_markdown(store, legacy, dry_run=not apply, connection=db)
+        stats = sync_markdown(store, legacy, connection=db)
         stats.update(hot=0, skipped_internal=0)
         for path, agent in agents.items():
             if path.is_symlink():
@@ -108,14 +116,16 @@ def migrate(root, legacy, *, apply=False):
                 ).fetchone():
                     continue
                 stats["hot"] += 1
-                if apply:
-                    mid = agent.add(
-                        row["text"],
-                        channel=row["channel"],
-                        importance=row.get("importance", 5),
-                        occurred=row["timestamp"],
-                        dispatch_from=row.get("dispatch_from", ""),
-                        db=db,
-                    )
-                    db.execute("INSERT INTO imports VALUES(?, 'hot', ?, ?)", (agent.agent, fp, mid))
+                mid = agent.add(
+                    row["text"],
+                    channel=row["channel"],
+                    importance=row.get("importance", 5),
+                    occurred=row["timestamp"],
+                    dispatch_from=row.get("dispatch_from", ""),
+                    db=db,
+                )
+                db.execute("INSERT INTO imports VALUES(?, 'hot', ?, ?)", (agent.agent, fp, mid))
+        # 预览和实际导入走同样的校验与去重路径，在提交前撤回预览事务。
+        if not apply:
+            db.rollback()
     return stats

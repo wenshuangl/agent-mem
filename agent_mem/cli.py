@@ -18,7 +18,7 @@ def scope_args(parser):
 
 
 def scoped(args):
-    return Store(scope=Scope(args.agent, args.user, args.project))
+    return Store(root=getattr(args, "home", None), scope=Scope(args.agent, args.user, args.project))
 
 
 def main():
@@ -35,7 +35,9 @@ def main():
         cfg = sub.add_parser(op)
         cfg.add_argument("client", choices=choices)
         cfg.add_argument("--read-only", action="store_true")
-    for c in ["daily", "status", "graph", "vector-sync", "mcp"]:
+    mcp = sub.add_parser("mcp")
+    mcp.add_argument("--read-only", action="store_true")
+    for c in ["daily", "status", "graph", "vector-sync"]:
         sub.add_parser(c)
     write = sub.add_parser("write")
     write.add_argument("text")
@@ -92,7 +94,7 @@ def main():
     if cmd == "mcp":
         from agent_mem.mcp_server import build
 
-        build(s).run()
+        build(s, args.read_only).run()
         return
     if cmd == "migrate":
         if s.scope != Scope():

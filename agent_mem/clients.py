@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import sys
 
+from agent_mem.store import home
+
 CLIENTS = (
     "codex",
     "claude",
@@ -19,10 +21,12 @@ CLIENTS = (
 NAME = "agent-mem"
 
 
-def launch(scope, read_only=False):
+def launch(scope, read_only=False, *, directory=None):
     args = [
         "-m",
         "agent_mem.mcp_server",
+        "--home",
+        str(home() if directory is None else directory),
         "--agent",
         scope.agent,
         "--user",

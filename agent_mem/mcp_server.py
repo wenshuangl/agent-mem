@@ -63,6 +63,7 @@ def build(store, read_only=False):
 def main():
     parser = argparse.ArgumentParser()
     scope_args(parser)
+    parser.add_argument("--home", help="当前 MCP 服务的数据根目录")
     parser.add_argument("--read-only", action="store_true")
     args = parser.parse_args()
     build(scoped(args), args.read_only).run()

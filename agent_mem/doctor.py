@@ -14,7 +14,7 @@ from agent_mem.store import Scope
 
 async def check():
     with TemporaryDirectory(prefix="agent-mem-smoke-") as directory:
-        command, args = launch(Scope())
+        command, args = launch(Scope(), directory=directory)
         server = StdioServerParameters(
             command=command,
             args=args,

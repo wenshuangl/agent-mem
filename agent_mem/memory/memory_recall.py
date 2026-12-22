@@ -79,7 +79,9 @@ class MemoryRecall:
         with self.store.connect() as db:
             db.execute("BEGIN")
             match = " OR ".join('"' + w + '"' for w in words[:128])
-            rows = self.store.rows(archive=archive, db=db, match=match)
+            # 允许单个英文前缀（如 Postgres → PostgreSQL），不把短缩写扩展成整篇匹配。
+            prefix = len(words) == 1 and words[0].isascii() and len(words[0]) >= 3
+            rows = self.store.rows(archive=archive, db=db, match=match + "*" if prefix else match)
             exact = {r["id"] for r in rows if query.casefold() in r["text"].casefold()}
             related = set()
             for mid in sorted(exact)[:10]:

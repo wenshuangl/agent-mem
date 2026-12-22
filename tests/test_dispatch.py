@@ -50,3 +50,12 @@ def test_routing_by_intent(store):
 def test_first_log():
     assert log_dispatch("webchat", "main", "ads", "素材", "投放", "success", 1.5) == 1
     assert get_stats()["results"] == {"success": 1}
+
+
+def test_blank_id_does_not_complete_an_unrelated_job(store):
+    d = Dispatcher(store=store)
+    task = d.check("编写代码")
+    with pytest.raises(KeyError):
+        d.report(task_id="", success=True)
+    assert d.status()["total"] == 0
+    assert d.report(task_id=task["task_id"], success=True)["success"]

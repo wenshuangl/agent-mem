@@ -116,7 +116,7 @@ class Dispatcher:
         if not 0 <= quality <= 1:
             raise ValueError("质量分数须为 0–1")
         with self.store.connect(True) as db:
-            if task_id:
+            if task_id is not None:
                 row = db.execute(
                     "SELECT * FROM jobs WHERE id=? AND owner=?", (task_id, self.store.agent)
                 ).fetchone()
