@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 多Agent记忆共享模块
 借鉴 MemOS 的 multi-agent memory sharing 概念
@@ -8,7 +7,6 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List
 
 
 class MultiAgentMemory:
@@ -21,15 +19,15 @@ class MultiAgentMemory:
         self.config = self._load_config()
         self.share_log = self._load_log()
 
-    def _load_config(self) -> Dict:
+    def _load_config(self) -> dict:
         if self.share_config_file.exists():
             try:
                 config = json.loads(self.share_config_file.read_text(encoding="utf8"))
                 if not isinstance(config, dict) or not isinstance(config.get("isolation"), list):
-                    raise ValueError("invalid sharing policy")
+                    raise TypeError("invalid sharing policy")
                 for name in ("share_rules", "default_rules"):
                     if not isinstance(config.get(name), dict):
-                        raise ValueError("invalid sharing rules")
+                        raise TypeError("invalid sharing rules")
                     for rule in config[name].values():
                         if (
                             not isinstance(rule, dict)
@@ -39,7 +37,7 @@ class MultiAgentMemory:
                         ):
                             raise ValueError("invalid recipient list")
                 return config
-            except (ValueError, OSError):
+            except (TypeError, ValueError, OSError):
                 # 配置损坏时默认拒绝，避免意外恢复历史授权。
                 return {"isolation": [], "share_rules": {}, "default_rules": {}}
         return {
@@ -54,17 +52,14 @@ class MultiAgentMemory:
             "isolation": ["person", "personal", "preference"],  # 永远不共享的类别
         }
 
-    def _load_log(self) -> Dict:
-        if self.share_log_file.exists():
-            try:
-                with open(self.share_log_file, "r") as f:
-                    return json.load(f)
-            except:
-                pass
-        return {
-            "shared_memories": [],  # 已共享的记忆
-            "access_log": [],  # 访问记录
-        }
+    def _load_log(self) -> dict:
+        empty = {"shared_memories": [], "access_log": []}
+        if not self.share_log_file.exists():
+            return empty
+        try:
+            return json.loads(self.share_log_file.read_text(encoding="utf8"))
+        except (ValueError, OSError):
+            return empty
 
     def _save_config(self):
         with open(self.share_config_file, "w") as f:
@@ -74,11 +69,17 @@ class MultiAgentMemory:
         with open(self.share_log_file, "w") as f:
             json.dump(self.share_log, f, indent=2, ensure_ascii=False)
 
-    def set_share_rule(self, category: str, agents: List[str], enabled: bool = True):
+    def set_share_rule(self, category: str, agents: list[str], enabled: bool = True):
         """设置某类记忆的共享规则"""
         if category in {"personal", "person", "preference"} or category in self.config["isolation"]:
             return {"status": "error", "reason": f"{category} is in isolation list"}
 
+        if (
+            not isinstance(enabled, bool)
+            or not isinstance(agents, list)
+            or not all(isinstance(a, str) and a for a in agents)
+        ):
+            raise TypeError("invalid sharing rule")
         self.config["share_rules"][category] = {"agents": agents, "enabled": enabled}
         self._save_config()
         return {"status": "ok", "rule": self.config["share_rules"][category]}
@@ -95,8 +96,8 @@ class MultiAgentMemory:
         return "*" in rule["agents"] or target_agent in rule["agents"]
 
     def share_memory(
-        self, memory_text: str, category: str, from_agent: str, to_agents: List[str]
-    ) -> Dict:
+        self, memory_text: str, category: str, from_agent: str, to_agents: list[str]
+    ) -> dict:
         """共享一条记忆给指定的Agent"""
         shared_to = []
 
@@ -117,7 +118,7 @@ class MultiAgentMemory:
 
         return {"status": "ok", "shared_to": shared_to, "total": len(to_agents)}
 
-    def get_shared_for_agent(self, agent_id: str) -> List[Dict]:
+    def get_shared_for_agent(self, agent_id: str) -> list[dict]:
         """获取某Agent收到的共享记忆"""
         shared = []
         for item in self.share_log.get("shared_memories", []):
@@ -125,7 +126,7 @@ class MultiAgentMemory:
                 shared.append(item)
         return shared
 
-    def get_share_stats(self) -> Dict:
+    def get_share_stats(self) -> dict:
         total = len(self.share_log.get("shared_memories", []))
         by_category = {}
         for item in self.share_log.get("shared_memories", []):
@@ -139,7 +140,7 @@ class MultiAgentMemory:
             "isolated_categories": self.config.get("isolation", []),
         }
 
-    def list_share_rules(self) -> Dict:
+    def list_share_rules(self) -> dict:
         return {
             "custom_rules": self.config.get("share_rules", {}),
             "default_rules": self.config.get("default_rules", {}),
